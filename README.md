@@ -398,7 +398,7 @@ $onr = $api->consultarOnrImovel('cns-matricula', cns: '000000', matricula: '1234
 $cartorio = $api->consultarOnrCircunscricao(-27.7116, -49.3634);
 ```
 
-Cada chamada é uma consulta cobrada. Documentação: [CAR](https://docs.fiscalapi.com.br/docs/car/imovel), [ONR](https://docs.fiscalapi.com.br/docs/onr/imovel). O polígono vai em `geometria` no POST; `geometriaSaida` (`completa` ou `nenhuma`) controla se o entorno devolve os polígonos.
+Cada chamada é uma consulta cobrada. Documentação: [CAR](https://docs.fiscalapi.com.br/docs/car/imovel), [ONR](https://docs.fiscalapi.com.br/docs/onr/imovel). O polígono vai em `geometria` no POST; `geometriaSaida` (`completa` ou `nenhuma`) controla se o entorno devolve os polígonos. No modo por código, o CAR de referência abre a página 1 (que pode ter limite + 1 itens) e não se repete nas páginas seguintes.
 
 ### Perfil do produtor
 

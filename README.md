@@ -77,6 +77,15 @@ Todos os métodos devolvem `array` com o JSON da API. Use argumentos nomeados pa
 | `consultarSigef(cpf: \| cnpj:)` | `GET /api/consultar-sigef` | Parcelas certificadas no SIGEF/INCRA |
 | `consultarSigefParcela($uuid, forceFresh: false)` | `GET /api/consultar-sigef-parcela` | Uma parcela com polígono, vértices e confrontantes |
 | `consultarCnir(cpf: \| cnpj:)` | `GET /api/consultar-cnir` | Imóveis rurais no CNIR/CAFIR |
+| `consultarCarImovel($codigo, forceFresh: false)` | `GET /api/consultar-car-imovel` | Imóvel no CAR com situação, área e polígono |
+| `consultarCarEntorno(codigo: \| lat: + lng: \| bbox:, raioM:, limite:, pagina:, geometriaSaida:)` | `GET /api/consultar-car-entorno` | Imóveis do CAR numa área |
+| `consultarCarEntornoPorGeometria($geometria, bufferM:, limite:, pagina:, geometriaSaida:)` | `POST /api/consultar-car-entorno` | Imóveis do CAR que cruzam um polígono |
+| `consultarCarDemonstrativo($codigo, forceFresh: false)` | `GET /api/consultar-car-demonstrativo` | Demonstrativo do imóvel no CAR |
+| `consultarCarMatriculas($codigo, forceFresh: false)` | `GET /api/consultar-car-matriculas` | Matrículas ligadas ao imóvel do CAR |
+| `lerReciboCar($pdf)` | `POST /api/ler-recibo-car` | Lê o recibo de inscrição do CAR (PDF, até 5 MB) |
+| `consultarOnrImovel($tipo, valor:, cns:, matricula:)` | `GET /api/consultar-onr-imovel` | Imóvel no registro de imóveis (ONR) |
+| `consultarOnrEntorno(lat: + lng: \| bbox:, raioM:, camadas:, geometriaPrecisa:)` | `GET /api/consultar-onr-entorno` | Imóveis do registro numa área |
+| `consultarOnrCircunscricao($lat, $lng)` | `GET /api/consultar-onr-circunscricao` | Cartório competente pelo ponto |
 | `perfilProdutor(cpf: \| cnpj:)` | `GET /api/perfil-produtor` | Perfil consolidado do produtor |
 
 Informe **um** documento por chamada. Pontuação é aceita.
@@ -366,6 +375,31 @@ $cnir = $api->consultarCnir(cpf: '12345678909');
 echo $cnir['total_imoveis'], " imóveis\n";
 ```
 
+### CAR e ONR
+
+```php
+$car = $api->consultarCarImovel('SC-4200705-AB12AB12AB12AB12AB12AB12AB12AB12');
+echo $car['imovel']['municipio'] ?? '', PHP_EOL;
+
+// Imóveis do CAR num raio de 500 m, sem os polígonos
+$entorno = $api->consultarCarEntorno(lat: -27.7116, lng: -49.3634, raioM: 500, geometriaSaida: 'nenhuma');
+
+// Imóveis do CAR que cruzam um polígono (GeoJSON)
+$cruzam = $api->consultarCarEntornoPorGeometria([
+    'type' => 'Polygon',
+    'coordinates' => [[[-49.3634, -27.7116], [-49.3600, -27.7116], [-49.3600, -27.7090], [-49.3634, -27.7116]]],
+], bufferM: 100);
+
+// Recibo de inscrição: caminho do arquivo ou bytes do PDF
+$recibo = $api->lerReciboCar('/caminho/recibo.pdf');
+
+// Registro de imóveis (ONR)
+$onr = $api->consultarOnrImovel('cns-matricula', cns: '000000', matricula: '12345');
+$cartorio = $api->consultarOnrCircunscricao(-27.7116, -49.3634);
+```
+
+Cada chamada é uma consulta cobrada. Documentação: [CAR](https://docs.fiscalapi.com.br/docs/car/imovel), [ONR](https://docs.fiscalapi.com.br/docs/onr/imovel). O polígono vai em `geometria` no POST; `geometriaSaida` (`completa` ou `nenhuma`) controla se o entorno devolve os polígonos.
+
 ### Perfil do produtor
 
 ```php
@@ -407,6 +441,7 @@ $api = new FiscalAPI('sua-chave', timeout: 200, maxRetries: 3);
 
 - `429`: o SDK espera o tempo do cabeçalho `Retry-After` e tenta de novo (menos `NFSE_HOMOLOG_LIMITE`, o limite mensal de homologação).
 - `500`, `502`, `503`, `504` e falhas de rede: novas tentativas com espera exponencial, **só em consultas GET**. POST, PUT, PATCH e DELETE (NF-e, cadastro no monitor, webhook) não são repetidos automaticamente; a exceção é `emitirNfse` e `substituirNfse` com `referencia` ou `$idempotencyKey`, que a API trata sem duplicar.
+- Rotas de CAR e ONR: no máximo 1 nova tentativa em `503` (com `Retry-After`) e nenhuma no demonstrativo. Um `429` com código `LIMITE_DIARIO_*` ou `CONSULTAS_SIMULTANEAS` nunca é repetido.
 - Algumas consultas (NF-e, SIGEF) podem levar até 3 minutos; o timeout padrão é 200 s. Ajuste também o `max_execution_time` do PHP, se for o caso.
 
 ## Links

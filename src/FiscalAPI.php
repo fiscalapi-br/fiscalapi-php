@@ -21,7 +21,7 @@ use FiscalApiBr\Exception\ServerException;
  */
 final class FiscalAPI
 {
-    public const VERSION = '0.7.0';
+    public const VERSION = '0.8.0';
     public const DEFAULT_BASE_URL = 'https://api.fiscalapi.com.br';
     /** Algumas consultas (NF-e, SIGEF) podem levar até 180 s no servidor. */
     public const DEFAULT_TIMEOUT = 200;
@@ -29,6 +29,9 @@ final class FiscalAPI
 
     /** Até 1.000 chaves por chamada no Monitor de NF-e. */
     public const MONITOR_NFE_MAX_LOTE = 1000;
+
+    /** Recibo do CAR: até 5 MB, PDF. */
+    public const RECIBO_CAR_MAX_BYTES = 5 * 1024 * 1024;
 
     private const MONITOR = '/api/monitor-nfe';
     private const NFSE = '/api/nfse';
@@ -728,6 +731,184 @@ final class FiscalAPI
         return $this->get('/api/consultar-cnir', self::umDocumento(['cpf' => $cpf, 'cnpj' => $cnpj]));
     }
 
+    // ----------------------------------------------------------- CAR e ONR
+
+    /**
+     * Imóvel do CAR pelo código de inscrição (GET /api/consultar-car-imovel).
+     * Devolve situação, área, município e o polígono (GeoJSON). Sem dados do proprietário.
+     */
+    public function consultarCarImovel(string $codigo, bool $forceFresh = false): array
+    {
+        return $this->send('GET', '/api/consultar-car-imovel', [
+            'query' => ['codigo' => self::codigoCar($codigo), 'force_fresh' => $forceFresh ?: null],
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /**
+     * Imóveis do CAR numa área (GET /api/consultar-car-entorno). Use um modo de busca
+     * só: `codigo`, `lat` + `lng` (+ `raioM`) ou `bbox` ("minx,miny,maxx,maxy").
+     * `geometriaSaida` é "completa" (padrão) ou "nenhuma".
+     */
+    public function consultarCarEntorno(
+        ?string $codigo = null,
+        ?float $lat = null,
+        ?float $lng = null,
+        ?int $raioM = null,
+        ?string $bbox = null,
+        ?int $limite = null,
+        ?int $pagina = null,
+        ?string $geometriaSaida = null,
+    ): array {
+        return $this->send('GET', '/api/consultar-car-entorno', [
+            'query' => [
+                'codigo' => $codigo !== null ? self::codigoCar($codigo) : null,
+                'lat' => $lat,
+                'lng' => $lng,
+                'raio_m' => $raioM,
+                'bbox' => $bbox,
+                'limite' => $limite,
+                'pagina' => $pagina,
+                'geometria_saida' => self::geometriaSaida($geometriaSaida),
+            ],
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /**
+     * Imóveis do CAR que cruzam um polígono (POST /api/consultar-car-entorno).
+     *
+     * @param array<string, mixed> $geometria GeoJSON Polygon ou MultiPolygon (até 5.000 vértices)
+     */
+    public function consultarCarEntornoPorGeometria(
+        array $geometria,
+        ?int $bufferM = null,
+        ?int $limite = null,
+        ?int $pagina = null,
+        ?string $geometriaSaida = null,
+    ): array {
+        if ($geometria === []) {
+            throw new \InvalidArgumentException('Informe a geometria (GeoJSON Polygon ou MultiPolygon).');
+        }
+        $corpo = ['geometria' => $geometria];
+        $extras = [
+            'buffer_m' => $bufferM,
+            'limite' => $limite,
+            'pagina' => $pagina,
+            'geometria_saida' => self::geometriaSaida($geometriaSaida),
+        ];
+        foreach ($extras as $k => $v) {
+            if ($v !== null) {
+                $corpo[$k] = $v;
+            }
+        }
+        return $this->send('POST', '/api/consultar-car-entorno', ['body' => $corpo, 'geo' => 'consulta']);
+    }
+
+    /**
+     * Demonstrativo do imóvel no CAR (GET /api/consultar-car-demonstrativo). Não é repetido
+     * em erro 5xx: cada tentativa é uma consulta na fonte.
+     */
+    public function consultarCarDemonstrativo(string $codigo, bool $forceFresh = false): array
+    {
+        return $this->send('GET', '/api/consultar-car-demonstrativo', [
+            'query' => ['codigo' => self::codigoCar($codigo), 'force_fresh' => $forceFresh ?: null],
+            'geo' => 'demonstrativo',
+        ]);
+    }
+
+    /** Matrículas ligadas ao imóvel do CAR (GET /api/consultar-car-matriculas). */
+    public function consultarCarMatriculas(string $codigo, bool $forceFresh = false): array
+    {
+        return $this->send('GET', '/api/consultar-car-matriculas', [
+            'query' => ['codigo' => self::codigoCar($codigo), 'force_fresh' => $forceFresh ?: null],
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /**
+     * Lê o recibo de inscrição do CAR (POST /api/ler-recibo-car). O PDF vai como corpo cru,
+     * com `Content-Type: application/pdf`.
+     *
+     * @param string $pdf Os bytes do PDF ou o caminho do arquivo. Recusa, antes de enviar,
+     *                    arquivo acima de 5 MB ou que não comece com `%PDF-`.
+     */
+    public function lerReciboCar(string $pdf): array
+    {
+        if ($pdf !== '' && !str_contains($pdf, "\0") && \strlen($pdf) < 4096 && is_file($pdf)) {
+            $bytes = file_get_contents($pdf);
+            if ($bytes === false) {
+                throw new \InvalidArgumentException('Não foi possível ler o arquivo do recibo.');
+            }
+            $pdf = $bytes;
+        }
+        if (\strlen($pdf) > self::RECIBO_CAR_MAX_BYTES) {
+            throw new \InvalidArgumentException('O recibo passa de 5 MB.');
+        }
+        if (!str_starts_with($pdf, '%PDF-')) {
+            throw new \InvalidArgumentException('O arquivo do recibo não é um PDF.');
+        }
+        return $this->send('POST', '/api/ler-recibo-car', [
+            'rawBody' => $pdf,
+            'contentType' => 'application/pdf',
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /**
+     * Imóvel no registro de imóveis (ONR) por identificador (GET /api/consultar-onr-imovel).
+     * `tipo`: cnm, sigef-certificacao, snci-certificacao, ccir, rip, sncr, nome-imovel, car
+     * (com `valor`) ou cns-matricula (com `cns` e `matricula`).
+     */
+    public function consultarOnrImovel(
+        string $tipo,
+        ?string $valor = null,
+        ?string $cns = null,
+        ?string $matricula = null,
+    ): array {
+        if (trim($tipo) === '') {
+            throw new \InvalidArgumentException('Informe o tipo do identificador.');
+        }
+        return $this->send('GET', '/api/consultar-onr-imovel', [
+            'query' => ['tipo' => trim($tipo), 'valor' => $valor, 'cns' => $cns, 'matricula' => $matricula],
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /**
+     * Imóveis do registro (ONR) numa área (GET /api/consultar-onr-entorno): `lat` + `lng`
+     * (+ `raioM`) ou `bbox`. `camadas`: "registro", "sigef" ou "registro,sigef" (padrão).
+     */
+    public function consultarOnrEntorno(
+        ?float $lat = null,
+        ?float $lng = null,
+        ?int $raioM = null,
+        ?string $bbox = null,
+        ?string $camadas = null,
+        bool $geometriaPrecisa = false,
+    ): array {
+        return $this->send('GET', '/api/consultar-onr-entorno', [
+            'query' => [
+                'lat' => $lat,
+                'lng' => $lng,
+                'raio_m' => $raioM,
+                'bbox' => $bbox,
+                'camadas' => $camadas,
+                'geometria_precisa' => $geometriaPrecisa ?: null,
+            ],
+            'geo' => 'consulta',
+        ]);
+    }
+
+    /** Cartório competente pelo ponto (GET /api/consultar-onr-circunscricao). */
+    public function consultarOnrCircunscricao(float $lat, float $lng): array
+    {
+        return $this->send('GET', '/api/consultar-onr-circunscricao', [
+            'query' => ['lat' => $lat, 'lng' => $lng],
+            'geo' => 'consulta',
+        ]);
+    }
+
     // ------------------------------------------------------------- Perfil
 
     /** Perfil consolidado do produtor rural (GET /api/perfil-produtor). */
@@ -759,8 +940,11 @@ final class FiscalAPI
      *     body?: array<string, mixed>|null,
      *     multipart?: array<string, mixed>,
      *     headers?: list<string>,
+     *     rawBody?: string,
+     *     contentType?: string,
      *     binary?: bool,
-     *     idempotent?: bool
+     *     idempotent?: bool,
+     *     geo?: 'consulta'|'demonstrativo'
      * } $opts
      * @return array|string string quando binary = true
      */
@@ -785,7 +969,10 @@ final class FiscalAPI
         $body = $opts['body'] ?? null;
         $multipart = $opts['multipart'] ?? null;
         $payload = null;
-        if ($multipart !== null) {
+        if (isset($opts['rawBody'])) {
+            $payload = $opts['rawBody']; // corpo cru (ex.: PDF do recibo do CAR)
+            $headers[] = 'Content-Type: ' . ($opts['contentType'] ?? 'application/octet-stream');
+        } elseif ($multipart !== null) {
             $payload = $multipart; // o curl monta o multipart/form-data com o boundary
         } elseif ($body !== null) {
             $payload = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
@@ -793,6 +980,11 @@ final class FiscalAPI
         }
         $binary = ($opts['binary'] ?? false) === true;
         $idempotent = $method === 'GET' || ($opts['idempotent'] ?? false) === true;
+        $geo = $opts['geo'] ?? null;
+        // Rotas de CAR e ONR: no máximo 1 nova tentativa em 503 (nenhuma no demonstrativo),
+        // e nenhuma em erro de rede de POST.
+        $tentativas503 = $geo === 'demonstrativo' ? 0 : 1;
+        $feitas503 = 0;
 
         for ($attempt = 0; ; $attempt++) {
             $responseHeaders = [];
@@ -825,7 +1017,8 @@ final class FiscalAPI
             unset($ch); // curl_close() é no-op desde o PHP 8.0 e foi depreciado no 8.5
 
             if ($raw === false || $errno !== 0) {
-                if ($idempotent && $attempt < $this->maxRetries) {
+                $maxRede = $geo !== null ? ($method === 'GET' ? $tentativas503 : 0) : $this->maxRetries;
+                if ($idempotent && $attempt < min($maxRede, $this->maxRetries)) {
                     self::sleep(self::backoff($attempt, null));
                     continue;
                 }
@@ -837,6 +1030,19 @@ final class FiscalAPI
             }
 
             $raw = (string) $raw;
+            if ($geo !== null) {
+                if ($status === 503 && $feitas503 < min($tentativas503, $this->maxRetries)) {
+                    $feitas503++;
+                    self::sleep(self::backoff(0, $responseHeaders['retry-after'] ?? null));
+                    $attempt--; // a espera do 503 não gasta as tentativas de 429
+                    continue;
+                }
+                if ($status === 429 && !self::limiteGeoNaoRepetivel($raw) && $attempt < $this->maxRetries) {
+                    self::sleep(self::backoff($attempt, $responseHeaders['retry-after'] ?? null));
+                    continue;
+                }
+                throw self::errorFromResponse($status, $raw, $responseHeaders);
+            }
             $retryable = (\in_array($status, self::RETRYABLE_ANY_METHOD, true) && !str_contains($raw, 'NFSE_HOMOLOG_LIMITE'))
                 || ($idempotent && \in_array($status, self::RETRYABLE_IDEMPOTENT, true));
             if ($retryable && $attempt < $this->maxRetries) {
@@ -905,7 +1111,43 @@ final class FiscalAPI
         return $uf;
     }
 
-    /** @param array<string, string|bool|null> $query */
+    private static function codigoCar(string $codigo): string
+    {
+        if (trim($codigo) === '') {
+            throw new \InvalidArgumentException('Informe o código do CAR.');
+        }
+        return trim($codigo);
+    }
+
+    private static function geometriaSaida(?string $valor): ?string
+    {
+        if ($valor !== null && $valor !== 'completa' && $valor !== 'nenhuma') {
+            throw new \InvalidArgumentException('geometriaSaida deve ser "completa" ou "nenhuma".');
+        }
+        return $valor;
+    }
+
+    /** 429 de limite diário ou de consultas simultâneas: repetir não adianta. */
+    private static function limiteGeoNaoRepetivel(string $raw): bool
+    {
+        $codigo = self::codigoDoErro(json_decode($raw, true));
+        return $codigo !== null
+            && (str_starts_with($codigo, 'LIMITE_DIARIO_') || $codigo === 'CONSULTAS_SIMULTANEAS');
+    }
+
+    private static function codigoDoErro(mixed $corpo): ?string
+    {
+        if (!\is_array($corpo)) {
+            return null;
+        }
+        $c = $corpo['error'] ?? $corpo['title'] ?? null;
+        if (!\is_string($c) && \is_array($corpo['detail'] ?? null)) {
+            $c = $corpo['detail']['title'] ?? null;
+        }
+        return \is_string($c) ? $c : null;
+    }
+
+    /** @param array<string, string|int|float|bool|null> $query */
     private static function encodeQuery(array $query): string
     {
         $clean = [];
@@ -1032,9 +1274,11 @@ final class FiscalAPI
         $message = "Erro HTTP {$status}";
         $requestId = null;
         if (\is_array($body)) {
-            $c = $body['error'] ?? $body['title'] ?? null;
-            $code = \is_string($c) ? $c : null;
+            $code = self::codigoDoErro($body);
             $detail = $body['message'] ?? $body['detail'] ?? null;
+            if (\is_array($detail) && isset($detail['title'])) {
+                $detail = $detail['detail'] ?? $detail['message'] ?? null;
+            }
             if (\is_string($detail) && $detail !== '') {
                 $message = $detail;
             } elseif (\is_array($detail) && $detail !== []) {

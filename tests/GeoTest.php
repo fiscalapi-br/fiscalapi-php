@@ -100,6 +100,10 @@ confere((int) ($c[0]['headers']['content-length'] ?? 0) === \strlen($pdf), 'reci
 @unlink($log);
 confere(lancou(static fn () => $api->lerReciboCar('PK' . str_repeat('x', 100)), \InvalidArgumentException::class), 'recibo: recusa sem %PDF-');
 confere(lancou(static fn () => $api->lerReciboCar('%PDF-' . str_repeat('x', FiscalAPI::RECIBO_CAR_MAX_BYTES)), \InvalidArgumentException::class), 'recibo: recusa acima de 5 MB');
+$grande = tempnam(sys_get_temp_dir(), 'recibo');
+file_put_contents($grande, '%PDF-' . str_repeat('x', FiscalAPI::RECIBO_CAR_MAX_BYTES));
+confere(lancou(static fn () => $api->lerReciboCar($grande), \InvalidArgumentException::class), 'recibo: arquivo acima de 5 MB recusado pelo tamanho');
+unlink($grande);
 confere(lancou(static fn () => $api->consultarCarImovel('  '), \InvalidArgumentException::class), 'recusa código vazio');
 confere(lancou(static fn () => $api->consultarCarEntorno(codigo: CAR, geometriaSaida: 'parcial'), \InvalidArgumentException::class), 'recusa geometriaSaida inválida');
 confere(chamadas($log) === [], 'nada enviado quando a validação falha');

@@ -836,6 +836,10 @@ final class FiscalAPI
     public function lerReciboCar(string $pdf): array
     {
         if ($pdf !== '' && !str_contains($pdf, "\0") && \strlen($pdf) < 4096 && is_file($pdf)) {
+            $tamanho = filesize($pdf);
+            if ($tamanho !== false && $tamanho > self::RECIBO_CAR_MAX_BYTES) {
+                throw new \InvalidArgumentException('O recibo passa de 5 MB.');
+            }
             $bytes = file_get_contents($pdf);
             if ($bytes === false) {
                 throw new \InvalidArgumentException('Não foi possível ler o arquivo do recibo.');

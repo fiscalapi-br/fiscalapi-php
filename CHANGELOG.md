@@ -9,7 +9,7 @@ As versões seguem [SemVer](https://semver.org/lang/pt-BR/). Cada tag `vX.Y.Z` v
   - `lerReciboCar`: envia o PDF do recibo como corpo cru (`Content-Type: application/pdf`) e recusa, antes de enviar, arquivo acima de 5 MB ou que não comece com `%PDF-`;
   - ONR: `consultarOnrImovel`, `consultarOnrEntorno`, `consultarOnrCircunscricao`.
 - Novas tentativas nessas rotas: no máximo 1 em `503` (respeitando `Retry-After`), nenhuma no demonstrativo, e nunca em `429` com código `LIMITE_DIARIO_*` ou `CONSULTAS_SIMULTANEAS`.
-- O código do erro vem também de `detail.title`.
+- O código do erro vem de `title` (corpo `application/problem+json`), `error` ou `detail.title`, em todas as rotas.
 
 ## 0.7.0 (2026-11-22)
 

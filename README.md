@@ -112,6 +112,9 @@ foreach ($resp['results'] as $uf) {
 $empresa = $api->consultarCnpj('12345678000195');
 echo $empresa['result']['razao_social'], ' — ', $empresa['result']['situacao_cadastral'], PHP_EOL;
 
+// Regime tributário: "SIMPLES NACIONAL", "MEI", "LUCRO PRESUMIDO", "LUCRO REAL"...
+echo $empresa['result']['enquadramento_tributario']['irpj'] ?? 'sem informação', PHP_EOL;
+
 // Dado atual, sem cache (consome mais créditos):
 $api->consultarCnpj('12345678000195', forceFresh: true);
 ```

@@ -45,7 +45,14 @@ if (str_starts_with($uri, '/limite429/')) {
     echo json_encode(['title' => 'NFSE_HOMOLOG_LIMITE', 'status' => 429, 'detail' => 'Limite do mês.']);
     return true;
 }
-foreach (['/lim-diario/' => 'LIMITE_DIARIO_DEMONSTRATIVO', '/simultaneas/' => 'CONSULTAS_SIMULTANEAS', '/outro429/' => 'LIMITE_DE_REQUISICOES'] as $prefixo => $codigo) {
+$limites429 = [
+    '/lim-diario/' => 'LIMITE_DIARIO_DEMONSTRATIVO',
+    '/simultaneas/' => 'CONSULTAS_SIMULTANEAS',
+    '/outro429/' => 'LIMITE_DE_REQUISICOES',
+    '/lim-triagem/' => 'LIMITE_DIARIO_TRIAGEM',
+    '/triagens-simultaneas/' => 'TRIAGENS_SIMULTANEAS',
+];
+foreach ($limites429 as $prefixo => $codigo) {
     if (str_starts_with($uri, $prefixo)) {
         http_response_code(429);
         header('Retry-After: 0');

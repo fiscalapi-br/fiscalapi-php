@@ -39,6 +39,10 @@ final class FiscalAPI
     private const RETRYABLE_IDEMPOTENT = [500, 502, 503, 504];
     private const MAX_BACKOFF = 30.0;
     private const MAX_RETRY_AFTER = 60.0;
+    /** Finalidades aceitas pela triagem IBS/CBS do produtor. */
+    private const FINALIDADES_TRIAGEM = ['compra_de_produtor', 'venda_de_insumo', 'cadastro'];
+    /** 429 da triagem que repetir não resolve: teto diário e triagens simultâneas. */
+    private const TRIAGEM_SEM_RETRY_429 = ['LIMITE_DIARIO_TRIAGEM', 'TRIAGENS_SIMULTANEAS'];
 
     private string $apiKey;
     private string $baseUrl;
@@ -913,6 +917,55 @@ final class FiscalAPI
         ]);
     }
 
+    // -------------------------------------------- Triagem IBS/CBS do produtor
+
+    /**
+     * Triagem IBS/CBS do produtor rural pelo CPF (POST /api/triagem-ibs-cbs-produtor).
+     *
+     * O CPF vai no corpo JSON, nunca na URL. Devolve o nível de indício (1 a 4) com motivos
+     * datados, base legal, perguntas a fazer ao produtor e quando reverificar. Com a declaração,
+     * o nível 1 confirma a condição e a data de efeito. Triagem com evidência datada: não
+     * substitui o cadastro oficial.
+     *
+     * Cobra 20 créditos, mais 1 por empresa do produtor conferida no Simples Nacional (até 3).
+     * Pode levar até 90 s. Não é repetida em 5xx nem em falha de rede; o 429
+     * LIMITE_DIARIO_TRIAGEM e TRIAGENS_SIMULTANEAS também não.
+     *
+     * @param string                    $cpf        CPF do produtor, com ou sem pontuação.
+     * @param string                    $finalidade compra_de_produtor, venda_de_insumo ou cadastro.
+     * @param string|null               $nome       Opcional: só confirma o nome da inscrição estadual.
+     * @param array<string, mixed>|null $declaracao Declaração do produtor, com os nomes de campo da
+     *                                              API (modelo_versao, data, ano, optou,
+     *                                              receita_2024_acima_do_limite, acumulado_ano,
+     *                                              integracao, tem_cnpj_pf e os opcionais). Campo
+     *                                              desconhecido é recusado (422 PAYLOAD_INVALIDO).
+     */
+    public function triagemIbsCbsProdutor(
+        string $cpf,
+        string $finalidade,
+        ?string $nome = null,
+        ?array $declaracao = null,
+    ): array {
+        $digitos = preg_replace('/\D/', '', $cpf) ?? '';
+        if ($digitos === '') {
+            throw new \InvalidArgumentException('Informe o CPF.');
+        }
+        if (!\in_array($finalidade, self::FINALIDADES_TRIAGEM, true)) {
+            throw new \InvalidArgumentException('Informe a finalidade: compra_de_produtor, venda_de_insumo ou cadastro.');
+        }
+        $corpo = ['cpf' => $digitos, 'finalidade' => $finalidade];
+        if ($nome !== null && trim($nome) !== '') {
+            $corpo['nome'] = trim($nome);
+        }
+        if ($declaracao !== null) {
+            $corpo['declaracao'] = $declaracao;
+        }
+        return $this->send('POST', '/api/triagem-ibs-cbs-produtor', [
+            'body' => $corpo,
+            'sem429' => self::TRIAGEM_SEM_RETRY_429,
+        ]);
+    }
+
     // ------------------------------------------------------------- Perfil
 
     /** Perfil consolidado do produtor rural (GET /api/perfil-produtor). */
@@ -948,7 +1001,8 @@ final class FiscalAPI
      *     contentType?: string,
      *     binary?: bool,
      *     idempotent?: bool,
-     *     geo?: 'consulta'|'demonstrativo'
+     *     geo?: 'consulta'|'demonstrativo',
+     *     sem429?: list<string>
      * } $opts
      * @return array|string string quando binary = true
      */
@@ -1047,7 +1101,10 @@ final class FiscalAPI
                 }
                 throw self::errorFromResponse($status, $raw, $responseHeaders);
             }
-            $retryable = (\in_array($status, self::RETRYABLE_ANY_METHOD, true) && !str_contains($raw, 'NFSE_HOMOLOG_LIMITE'))
+            $sem429 = $opts['sem429'] ?? [];
+            $retryable = (\in_array($status, self::RETRYABLE_ANY_METHOD, true)
+                    && !str_contains($raw, 'NFSE_HOMOLOG_LIMITE')
+                    && ($sem429 === [] || !\in_array(self::codigoDoErro(json_decode($raw, true)), $sem429, true)))
                 || ($idempotent && \in_array($status, self::RETRYABLE_IDEMPOTENT, true));
             if ($retryable && $attempt < $this->maxRetries) {
                 self::sleep(self::backoff($attempt, $responseHeaders['retry-after'] ?? null));

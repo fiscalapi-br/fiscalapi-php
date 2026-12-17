@@ -34,3 +34,4 @@ jobs:
           php tests/MonitorNfeTest.php
           php tests/EmissaoNfseTest.php
           php tests/GeoTest.php
+          php tests/TriagemTest.php

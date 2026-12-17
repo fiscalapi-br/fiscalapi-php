@@ -2,7 +2,7 @@
 
 SDK oficial em PHP da [FiscalAPI](https://fiscalapi.com.br) para consultar inscrição estadual (SINTEGRA) nos 27 estados, CNPJ na Receita Federal, Simples Nacional, certidões (CND estadual, CND Federal, CNDT, CRF/FGTS), XML de NF-e e de CT-e pela chave e imóvel rural no CNIR/CAFIR e no SIGEF. O Monitor de NF-e acompanha a nota pela chave, sem certificado, e avisa no seu webhook quando ela é cancelada.
 
-Cobre também NFS-e por chave, DIFAL de saída por UF, emissão de NFS-e Nacional e perfil do produtor rural. Pacote `fiscalapi-br/fiscalapi-php` no Packagist. Documentação: [docs.fiscalapi.com.br](https://docs.fiscalapi.com.br) e [guia PHP](https://docs.fiscalapi.com.br/docs/guias/php).
+Cobre também NFS-e por chave, DIFAL de saída por UF, emissão de NFS-e Nacional, perfil do produtor rural e triagem IBS/CBS do produtor rural. Pacote `fiscalapi-br/fiscalapi-php` no Packagist. Documentação: [docs.fiscalapi.com.br](https://docs.fiscalapi.com.br) e [guia PHP](https://docs.fiscalapi.com.br/docs/guias/php).
 
 - PHP 8.1 ou superior, só com a extensão `curl` (nenhum pacote do Composer).
 - Autoload PSR-4 (`FiscalApiBr\`).
@@ -87,6 +87,7 @@ Todos os métodos devolvem `array` com o JSON da API. Use argumentos nomeados pa
 | `consultarOnrEntorno(lat: + lng: \| bbox:, raioM:, camadas:, geometriaPrecisa:)` | `GET /api/consultar-onr-entorno` | Imóveis do registro numa área |
 | `consultarOnrCircunscricao($lat, $lng)` | `GET /api/consultar-onr-circunscricao` | Cartório competente pelo ponto |
 | `perfilProdutor(cpf: \| cnpj:)` | `GET /api/perfil-produtor` | Perfil consolidado do produtor |
+| `triagemIbsCbsProdutor($cpf, $finalidade, nome:, declaracao:)` | `POST /api/triagem-ibs-cbs-produtor` | Triagem IBS/CBS do produtor rural: nível de indício de 1 a 4 |
 
 Informe **um** documento por chamada. Pontuação é aceita.
 
@@ -408,6 +409,24 @@ Cada chamada é uma consulta cobrada. Documentação: [CAR](https://docs.fiscala
 ```php
 $perfil = $api->perfilProdutor(cpf: '12345678909');
 ```
+
+### Triagem IBS/CBS do produtor rural
+
+```php
+$t = $api->triagemIbsCbsProdutor('529.982.247-25', 'compra_de_produtor'); // ou 'venda_de_insumo', 'cadastro'
+echo $t['nivel'], ' ', $t['nivel_codigo'], ' ', $t['forca'], PHP_EOL; // ex.: 2 indicios_de_contribuinte moderado
+foreach ($t['motivos'] as $m) {
+    echo $m['texto'], ' (', $m['base_legal'], ', ', $m['data_referencia'], ')', PHP_EOL;
+}
+foreach ($t['pendencias'] as $p) {
+    print_r($p['perguntas']); // o que perguntar ao produtor
+}
+echo $t['reverificar_em'], ' ', $t['aviso'], PHP_EOL;
+```
+
+O CPF vai no corpo, nunca na URL. Níveis: 1 `confirmado_pelo_produtor`, 2 `indicios_de_contribuinte`, 3 `indicios_de_nao_contribuinte`, 4 `sem_indicios_suficientes`. Com a `declaracao` do produtor (array com os nomes de campo da API), o nível 1 traz `condicao`, `condicao_desde` e `condicao_vigente`. As empresas em `empresas_compativeis` são compatíveis com o produtor, não um vínculo confirmado.
+
+Triagem com evidência datada: não substitui o cadastro oficial. Cobra 20 créditos, mais 1 por empresa do produtor conferida no Simples Nacional (até 3); não cobra quando nada respondeu. Pode levar até 90 s. Limites por conta: 2.000 triagens por dia (`429 LIMITE_DIARIO_TRIAGEM`) e 3 ao mesmo tempo (`429 TRIAGENS_SIMULTANEAS`); esses dois não são repetidos pelo SDK.
 
 ## Status da fonte
 

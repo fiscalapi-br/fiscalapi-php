@@ -48,46 +48,48 @@ Todos os métodos devolvem `array` com o JSON da API. Use argumentos nomeados pa
 
 | Método | Endpoint | O que retorna |
 |---|---|---|
-| `consultarIe($uf, cpf: \| cnpj: \| ie:, secundarias: false)` | `GET /api/consultar` | Inscrições estaduais em uma UF |
-| `consultarIeTodos(cpf: \| cnpj: \| ie:, secundarias: false)` | `GET /api/consultar-ie-todos` | Inscrições em todos os estados |
-| `consultarCnpj($cnpj, forceFresh: false)` | `GET /api/consultar-cnpj` | Dados cadastrais da Receita Federal |
-| `consultarCnd($uf, cpf: \| cnpj:)` | `GET /api/consultar-cnd` | CND estadual (ICMS) com PDF |
-| `consultarCndTodos(cpf: \| cnpj:)` | `GET /api/consultar-cnd-todos` | CND estadual em todos os estados disponíveis |
-| `consultarCndFederal(cnpj: \| cpf: + dataNascimento:, emitirNova: false)` | `GET /api/consultar-cnd-federal` | CND Federal (Receita Federal + PGFN) |
-| `consultarCndt(cpf: \| cnpj:)` | `GET /api/consultar-cndt` | Certidão de débitos trabalhistas |
-| `consultarCrfFgts(cpf: \| cnpj:)` | `GET /api/consultar-crf-fgts` | Regularidade do FGTS |
-| `consultarCertidoesTodas(cpf: \| cnpj:, skipEstaduais: false)` | `GET /api/certidoes-todas` | Todas as certidões em uma chamada |
-| `consultarSimplesNacional($cnpj)` | `GET /api/consultar-simples-nacional` | Situação no Simples Nacional e SIMEI |
-| `consultarNfse($chave, danfse: false)` | `GET /api/consultar-nfse` | NFS-e (padrão nacional) por chave, sem certificado |
-| `consultarNfeXml($chave, $certificado, $senha, manifestar: true)` | `POST /api/consultar-nfe-xml` | XML completo da NF-e |
-| `consultarCteXml($chave, $certificado, $senha)` | `POST /api/consultar-cte-xml` | XML completo do CT-e |
-| `cadastrarChavesMonitorNfe($chaves, $prazoDias = null)` | `POST /api/monitor-nfe/chaves` | Coloca até 1.000 chaves no Monitor de NF-e |
-| `removerChavesMonitorNfe($chaves)` / `removerChaveMonitorNfe($chave)` | `POST /api/monitor-nfe/chaves/remover` / `DELETE /api/monitor-nfe/chaves/{chave}` | Para de monitorar |
-| `listarChavesMonitorNfe($status, $ativo, $alteradoDesde, $cursor, $limite)` / `iterarChavesMonitorNfe(...)` | `GET /api/monitor-nfe/chaves` | Chaves monitoradas (uma página / todas) |
-| `consultarChaveMonitorNfe($chave)` | `GET /api/monitor-nfe/chaves/{chave}` | Situação, eventos e entregas que falharam |
-| `cadastrarWebhookMonitorNfe($url)`, `consultarWebhookMonitorNfe()`, `removerWebhookMonitorNfe()`, `rotacionarSegredoWebhookMonitorNfe()`, `testarWebhookMonitorNfe()` | `/api/monitor-nfe/webhook` | Webhook dos avisos |
-| `criarEmpresaNfse($empresa)`, `listarEmpresasNfse()`, `obterEmpresaNfse($empresaId)`, `atualizarEmpresaNfse($empresaId, $mudancas)` | `/api/nfse/empresas` | Empresas emissoras de NFS-e |
-| `enviarCertificadoNfse($certificado, $senha)` / `excluirCertificadoNfse($raiz)` | `PUT /api/nfse/certificados` / `DELETE /api/nfse/certificados/{raiz}` | Certificado A1 da empresa (multipart) |
-| `emitirNfse($nota, $idempotencyKey = null)` | `POST /api/nfse/notas` | Emite NFS-e (assíncrono, `202`) |
-| `obterNfse($notaId)`, `listarNfse(status:, ambiente:, referencia:, atualizadaDesde:, cursor:, limite:)` / `iterarNfse(...)` | `GET /api/nfse/notas` | NFS-e emitidas (uma / uma página / todas) |
-| `cancelarNfse($notaId, $motivo, $justificativa)`, `substituirNfse($notaId, $substituicao)` | `POST /api/nfse/notas/{id}/cancelamento` e `/substituicao` | Cancela ou substitui |
-| `baixarXmlNfse($notaId)` / `baixarPdfNfse($notaId)` | `GET /api/nfse/notas/{id}/xml` e `/pdf` | XML autorizado e DANFSe (bytes) |
-| `configurarWebhookNfse($url)`, `obterWebhookNfse()`, `removerWebhookNfse()`, `reenviarWebhookNfse($notaId)` | `/api/nfse/webhook` | Webhook da emissão |
-| `consultarDifalSaida($competencia, $certificado, $senha, $ufs = [])` | `POST /api/consultar-difal-saida` | DIFAL de saída por UF de destino (Beta) |
-| `consultarSigef(cpf: \| cnpj:)` | `GET /api/consultar-sigef` | Parcelas certificadas no SIGEF/INCRA |
-| `consultarSigefParcela($uuid, forceFresh: false)` | `GET /api/consultar-sigef-parcela` | Uma parcela com polígono, vértices e confrontantes |
-| `consultarCnir(cpf: \| cnpj:)` | `GET /api/consultar-cnir` | Imóveis rurais no CNIR/CAFIR |
-| `consultarCarImovel($codigo, forceFresh: false)` | `GET /api/consultar-car-imovel` | Imóvel no CAR com situação, área e polígono |
-| `consultarCarEntorno(codigo: \| lat: + lng: \| bbox:, raioM:, limite:, pagina:, geometriaSaida:)` | `GET /api/consultar-car-entorno` | Imóveis do CAR numa área |
-| `consultarCarEntornoPorGeometria($geometria, bufferM:, limite:, pagina:, geometriaSaida:)` | `POST /api/consultar-car-entorno` | Imóveis do CAR que cruzam um polígono |
-| `consultarCarDemonstrativo($codigo, forceFresh: false)` | `GET /api/consultar-car-demonstrativo` | Demonstrativo do imóvel no CAR |
-| `consultarCarMatriculas($codigo, forceFresh: false)` | `GET /api/consultar-car-matriculas` | Matrículas ligadas ao imóvel do CAR |
-| `lerReciboCar($pdf)` | `POST /api/ler-recibo-car` | Lê o recibo de inscrição do CAR (PDF, até 5 MB) |
-| `consultarOnrImovel($tipo, valor:, cns:, matricula:)` | `GET /api/consultar-onr-imovel` | Imóvel no registro de imóveis (ONR) |
-| `consultarOnrEntorno(lat: + lng: \| bbox:, raioM:, camadas:, geometriaPrecisa:)` | `GET /api/consultar-onr-entorno` | Imóveis do registro numa área |
-| `consultarOnrCircunscricao($lat, $lng)` | `GET /api/consultar-onr-circunscricao` | Cartório competente pelo ponto |
+| `consultarIe($uf, cpf: \| cnpj: \| ie:, secundarias: false)` | [`GET /api/consultar`](https://docs.fiscalapi.com.br/docs/consulta-ie/consultar-ie) | [Inscrições estaduais](https://fiscalapi.com.br/consulta-inscricao-estadual/) em uma UF |
+| `consultarIeTodos(cpf: \| cnpj: \| ie:, secundarias: false)` | [`GET /api/consultar-ie-todos`](https://docs.fiscalapi.com.br/docs/consulta-ie/consultar-ie-todos) | Inscrições em todos os estados |
+| `consultarCnpj($cnpj, forceFresh: false)` | [`GET /api/consultar-cnpj`](https://docs.fiscalapi.com.br/docs/enriquecimento/consultar-cnpj) | [Dados cadastrais do CNPJ](https://fiscalapi.com.br/consulta-cnpj/) na Receita Federal, com o [regime tributário](https://fiscalapi.com.br/consulta-regime-tributario-cnpj/) |
+| `consultarCnd($uf, cpf: \| cnpj:)` | [`GET /api/consultar-cnd`](https://docs.fiscalapi.com.br/docs/cnd/consultar-cnd) | [CND estadual](https://fiscalapi.com.br/cnd-estadual/) (ICMS) com PDF |
+| `consultarCndTodos(cpf: \| cnpj:)` | [`GET /api/consultar-cnd-todos`](https://docs.fiscalapi.com.br/docs/cnd/consultar-cnd-todos) | CND estadual em todos os estados disponíveis |
+| `consultarCndFederal(cnpj: \| cpf: + dataNascimento:, emitirNova: false)` | [`GET /api/consultar-cnd-federal`](https://docs.fiscalapi.com.br/docs/certidoes-federais/consultar-cnd-federal) | [CND Federal](https://fiscalapi.com.br/cnd-federal/) (Receita Federal + PGFN) |
+| `consultarCndt(cpf: \| cnpj:)` | [`GET /api/consultar-cndt`](https://docs.fiscalapi.com.br/docs/certidoes-federais/consultar-cndt) | [CNDT](https://fiscalapi.com.br/cndt/), certidão de débitos trabalhistas |
+| `consultarCrfFgts(cpf: \| cnpj:)` | [`GET /api/consultar-crf-fgts`](https://docs.fiscalapi.com.br/docs/certidoes-federais/consultar-crf-fgts) | [CRF/FGTS](https://fiscalapi.com.br/crf-fgts/), regularidade do FGTS |
+| `consultarCertidoesTodas(cpf: \| cnpj:, skipEstaduais: false)` | [`GET /api/certidoes-todas`](https://docs.fiscalapi.com.br/docs/certidoes-federais/certidoes-todas) | [Todas as certidões](https://fiscalapi.com.br/certidoes/) em uma chamada |
+| `consultarSimplesNacional($cnpj)` | [`GET /api/consultar-simples-nacional`](https://docs.fiscalapi.com.br/docs/enriquecimento/consultar-simples-nacional) | Situação no [Simples Nacional](https://fiscalapi.com.br/consulta-simples-nacional/) e SIMEI |
+| `consultarNfse($chave, danfse: false)` | [`GET /api/consultar-nfse`](https://docs.fiscalapi.com.br/docs/nfse/consultar-nfse) | [NFS-e por chave](https://fiscalapi.com.br/consulta-nfse/) (padrão nacional), sem certificado |
+| `consultarNfeXml($chave, $certificado, $senha, manifestar: true)` | [`POST /api/consultar-nfe-xml`](https://docs.fiscalapi.com.br/docs/nfe/consultar-nfe-chave) | [XML completo da NF-e](https://fiscalapi.com.br/nfe-por-chave/), com certificado A1 |
+| `consultarCteXml($chave, $certificado, $senha)` | [`POST /api/consultar-cte-xml`](https://docs.fiscalapi.com.br/docs/cte/consultar-cte-xml) | [XML completo do CT-e](https://fiscalapi.com.br/cte-por-chave/), com certificado A1 |
+| `cadastrarChavesMonitorNfe($chaves, $prazoDias = null)` | [`POST /api/monitor-nfe/chaves`](https://docs.fiscalapi.com.br/docs/monitor-nfe/cadastrar-chaves) | Coloca até 1.000 chaves no [Monitor de NF-e](https://fiscalapi.com.br/monitor-nfe/) |
+| `removerChavesMonitorNfe($chaves)` / `removerChaveMonitorNfe($chave)` | [`POST /api/monitor-nfe/chaves/remover`](https://docs.fiscalapi.com.br/docs/monitor-nfe/remover-chaves) / `DELETE /api/monitor-nfe/chaves/{chave}` | Para de monitorar |
+| `listarChavesMonitorNfe($status, $ativo, $alteradoDesde, $cursor, $limite)` / `iterarChavesMonitorNfe(...)` | [`GET /api/monitor-nfe/chaves`](https://docs.fiscalapi.com.br/docs/monitor-nfe/consultar-chaves) | Chaves monitoradas (uma página / todas) |
+| `consultarChaveMonitorNfe($chave)` | [`GET /api/monitor-nfe/chaves/{chave}`](https://docs.fiscalapi.com.br/docs/monitor-nfe/consultar-chaves) | Situação, eventos e entregas que falharam |
+| `cadastrarWebhookMonitorNfe($url)`, `consultarWebhookMonitorNfe()`, `removerWebhookMonitorNfe()`, `rotacionarSegredoWebhookMonitorNfe()`, `testarWebhookMonitorNfe()` | [`/api/monitor-nfe/webhook`](https://docs.fiscalapi.com.br/docs/monitor-nfe/webhook) | Webhook dos avisos |
+| `criarEmpresaNfse($empresa)`, `listarEmpresasNfse()`, `obterEmpresaNfse($empresaId)`, `atualizarEmpresaNfse($empresaId, $mudancas)` | [`/api/nfse/empresas`](https://docs.fiscalapi.com.br/docs/emissao-nfse/empresas) | Empresas emissoras de NFS-e |
+| `enviarCertificadoNfse($certificado, $senha)` / `excluirCertificadoNfse($raiz)` | [`PUT /api/nfse/certificados`](https://docs.fiscalapi.com.br/docs/emissao-nfse/certificados) / `DELETE /api/nfse/certificados/{raiz}` | Certificado A1 da empresa (multipart) |
+| `emitirNfse($nota, $idempotencyKey = null)` | [`POST /api/nfse/notas`](https://docs.fiscalapi.com.br/docs/emissao-nfse/emitir-nota) | [Emite NFS-e](https://fiscalapi.com.br/emissao-nfse/) (assíncrono, `202`) |
+| `obterNfse($notaId)`, `listarNfse(status:, ambiente:, referencia:, atualizadaDesde:, cursor:, limite:)` / `iterarNfse(...)` | [`GET /api/nfse/notas`](https://docs.fiscalapi.com.br/docs/emissao-nfse/consultar-notas) | NFS-e emitidas (uma / uma página / todas) |
+| `cancelarNfse($notaId, $motivo, $justificativa)`, `substituirNfse($notaId, $substituicao)` | [`POST /api/nfse/notas/{id}/cancelamento`](https://docs.fiscalapi.com.br/docs/emissao-nfse/cancelar-substituir) e `/substituicao` | Cancela ou substitui |
+| `baixarXmlNfse($notaId)` / `baixarPdfNfse($notaId)` | [`GET /api/nfse/notas/{id}/xml`](https://docs.fiscalapi.com.br/docs/emissao-nfse/consultar-notas) e `/pdf` | XML autorizado e DANFSe (bytes) |
+| `configurarWebhookNfse($url)`, `obterWebhookNfse()`, `removerWebhookNfse()`, `reenviarWebhookNfse($notaId)` | [`/api/nfse/webhook`](https://docs.fiscalapi.com.br/docs/emissao-nfse/webhook) | Webhook da emissão |
+| `consultarDifalSaida($competencia, $certificado, $senha, $ufs = [])` | [`POST /api/consultar-difal-saida`](https://docs.fiscalapi.com.br/docs/difal/consultar-difal-saida) | [DIFAL de saída](https://fiscalapi.com.br/consulta-difal/) por UF de destino (Beta) |
+| `consultarSigef(cpf: \| cnpj:)` | [`GET /api/consultar-sigef`](https://docs.fiscalapi.com.br/docs/sigef/parcelas) | Parcelas certificadas no SIGEF/INCRA |
+| `consultarSigefParcela($uuid, forceFresh: false)` | [`GET /api/consultar-sigef-parcela`](https://docs.fiscalapi.com.br/docs/sigef/parcela-por-uuid) | Uma parcela com polígono, vértices e confrontantes |
+| `consultarCnir(cpf: \| cnpj:)` | [`GET /api/consultar-cnir`](https://docs.fiscalapi.com.br/docs/cnir/imoveis-rurais) | [Imóveis rurais no CNIR/CAFIR](https://fiscalapi.com.br/cnir-cafir/) |
+| `consultarCarImovel($codigo, forceFresh: false)` | [`GET /api/consultar-car-imovel`](https://docs.fiscalapi.com.br/docs/car/imovel) | [Imóvel no CAR](https://fiscalapi.com.br/consulta-car/) com situação, área e polígono |
+| `consultarCarEntorno(codigo: \| lat: + lng: \| bbox:, raioM:, limite:, pagina:, geometriaSaida:)` | [`GET /api/consultar-car-entorno`](https://docs.fiscalapi.com.br/docs/car/entorno) | Imóveis do CAR numa área |
+| `consultarCarEntornoPorGeometria($geometria, bufferM:, limite:, pagina:, geometriaSaida:)` | [`POST /api/consultar-car-entorno`](https://docs.fiscalapi.com.br/docs/car/entorno) | Imóveis do CAR que cruzam um polígono |
+| `consultarCarDemonstrativo($codigo, forceFresh: false)` | [`GET /api/consultar-car-demonstrativo`](https://docs.fiscalapi.com.br/docs/car/demonstrativo) | Demonstrativo do imóvel no CAR |
+| `consultarCarMatriculas($codigo, forceFresh: false)` | [`GET /api/consultar-car-matriculas`](https://docs.fiscalapi.com.br/docs/car/matriculas) | Matrículas ligadas ao imóvel do CAR |
+| `lerReciboCar($pdf)` | [`POST /api/ler-recibo-car`](https://docs.fiscalapi.com.br/docs/car/recibo) | Lê o recibo de inscrição do CAR (PDF, até 5 MB) |
+| `consultarOnrImovel($tipo, valor:, cns:, matricula:)` | [`GET /api/consultar-onr-imovel`](https://docs.fiscalapi.com.br/docs/onr/imovel) | [Imóvel no registro de imóveis (ONR)](https://fiscalapi.com.br/consulta-onr/) |
+| `consultarOnrEntorno(lat: + lng: \| bbox:, raioM:, camadas:, geometriaPrecisa:)` | [`GET /api/consultar-onr-entorno`](https://docs.fiscalapi.com.br/docs/onr/entorno) | Imóveis do registro numa área |
+| `consultarOnrCircunscricao($lat, $lng)` | [`GET /api/consultar-onr-circunscricao`](https://docs.fiscalapi.com.br/docs/onr/circunscricao) | Cartório competente pelo ponto |
 | `perfilProdutor(cpf: \| cnpj:)` | `GET /api/perfil-produtor` | Perfil consolidado do produtor |
-| `triagemIbsCbsProdutor($cpf, $finalidade, nome:, declaracao:)` | `POST /api/triagem-ibs-cbs-produtor` | Triagem IBS/CBS do produtor rural: nível de indício de 1 a 4 |
+| `triagemIbsCbsProdutor($cpf, $finalidade, nome:, declaracao:)` | [`POST /api/triagem-ibs-cbs-produtor`](https://docs.fiscalapi.com.br/docs/triagem-ibs-cbs/produtor-rural) | [Triagem IBS/CBS do produtor rural](https://fiscalapi.com.br/triagem-ibs-cbs-produtor-rural/): nível de indício de 1 a 4 |
+
+Ainda sem método neste SDK, só pela API REST: [NFC-e por chave](https://fiscalapi.com.br/consulta-nfce/) ([como chamar](#nfc-e-por-chave-rota-rest)) e [XML de NF-e sem certificado](https://fiscalapi.com.br/xml-nfe-sem-certificado/) ([documentação](https://docs.fiscalapi.com.br/docs/nfe/consultar-nfe-xml-sem-certificado)).
 
 Informe **um** documento por chamada. Pontuação é aceita.
 
@@ -243,7 +245,7 @@ $aviso = json_decode($corpo, true);
 http_response_code(200); // responda 2xx em até 10 s
 ```
 
-A assinatura é `v1=` + HMAC-SHA256 do segredo inteiro (`whsec_...`) sobre `"{timestamp}." . corpo`. Depois de `rotacionarSegredoWebhookMonitorNfe()`, o cabeçalho traz `v1=nova,v1=anterior` por 24 h: o helper aceita qualquer uma. Tipos de aviso: `nfe.status_alterado`, `nfe.evento_registrado`, `nfe.monitoramento_encerrado` e `teste`. Detalhes: [documentação](https://docs.fiscalapi.com.br).
+A assinatura é `v1=` + HMAC-SHA256 do segredo inteiro (`whsec_...`) sobre `"{timestamp}." . corpo`. Depois de `rotacionarSegredoWebhookMonitorNfe()`, o cabeçalho traz `v1=nova,v1=anterior` por 24 h: o helper aceita qualquer uma. Tipos de aviso: `nfe.status_alterado`, `nfe.evento_registrado`, `nfe.monitoramento_encerrado` e `teste`. Detalhes: [documentação do monitor](https://docs.fiscalapi.com.br/docs/monitor-nfe/visao-geral).
 
 ### Emissão de NFS-e Nacional
 
@@ -378,6 +380,26 @@ echo $parcela['result']['geometria_wkt'], PHP_EOL;
 $cnir = $api->consultarCnir(cpf: '12345678909');
 echo $cnir['total_imoveis'], " imóveis\n";
 ```
+
+### NFC-e por chave (rota REST)
+
+Para consultar um cupom fiscal eletrônico (NFC-e, modelo 65) só com a chave de acesso, sem certificado, chame a rota direto, com a mesma chave de API do SDK:
+
+```bash
+curl --max-time 100 -X POST "https://api.fiscalapi.com.br/api/consultar-nfce" \
+  -H "X-API-Key: $FISCALAPI_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"chave":"35261199999999000191650010000000011000000017"}'
+```
+
+A chave de acesso do exemplo é fictícia: com a [chave de homologação](https://docs.fiscalapi.com.br/docs/getting-started/homologacao) (`fapi_test_`), ela devolve um cupom de teste, sem custo. Trate a resposta pelo campo `status`: em `ok`, `situacao.codigo` vem `autorizada` ou `cancelada` (ou `desconhecida`, se não deu para conferir na hora) e `nota` traz `emitente`, `itens`, `valor_total` e `pagamentos`. Os outros valores são `nao_encontrado`, `erro` e `uf_indisponivel`.
+
+| Rota | O que volta | Estados | Starter | Pro | Enterprise |
+|---|---|---|---|---|---|
+| [`POST /api/consultar-nfce`](https://docs.fiscalapi.com.br/docs/nfce/consultar-nfce) | Nota completa: emitente, itens, totais, pagamentos e situação | 24 (em AC, ES e RR, só a situação) | R$ 0,20 | R$ 0,13 | R$ 0,07 |
+| [`POST /api/consultar-nfce-situacao`](https://docs.fiscalapi.com.br/docs/nfce/consultar-nfce-situacao) | Se o cupom existe, está autorizado ou foi cancelado | 27 | R$ 0,04 | R$ 0,025 | R$ 0,01 |
+
+Preço por nota encontrada, com os créditos do plano. Nota não encontrada e falha não são cobradas. As duas rotas cobrem, em geral, notas dos últimos 6 meses; em SC e na PB, a nota completa vai até 5 anos. Limite por conta: 30 consultas por minuto e 6 ao mesmo tempo, somando as duas rotas.
 
 ### CAR e ONR
 
